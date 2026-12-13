@@ -5051,6 +5051,12 @@ img.country-flag {
     gap: var(--panel-gap);
 }
 
+@media (min-width: 1200px) {
+    .timeline-plots-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 .timeline-line-plot {
     background: var(--plot-bg);
     border-radius: 0.875rem;
