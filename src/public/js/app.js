@@ -604,6 +604,7 @@ function selectSearchableOption(selectorId, value, label, triggerChange = true) 
 
     // Update display
     valueDisplay.textContent = label;
+    valueDisplay.title = label;
     valueDisplay.classList.remove('placeholder');
     valueDisplay.classList.toggle('muted', value === '' && label === 'Size modality disabled');
 
@@ -1096,16 +1097,24 @@ function calculateAveragedData(data, hasSize = false) {
     return averaged;
 }
 
+function getChartScale() {
+    return parseFloat(getComputedStyle(document.documentElement).fontSize) / 16;
+}
+
 function getCompareChartLayout(plot) {
     const canvas = d3.select(plot).append('div').attr('class', 'plot-canvas');
     const chartWidth = canvas.node().clientWidth;
     const chartHeight = canvas.node().clientHeight;
-    const compact = chartWidth < 410;
+    const scale = getChartScale();
+    const compact = chartWidth < 410 * scale;
     const margin = compact
         ? { top: 16, right: 16, bottom: 58, left: 60 }
         : { top: 20, right: 26, bottom: 60, left: 74 };
+    for (const side of Object.keys(margin)) {
+        margin[side] *= scale;
+    }
     const size = Math.min(chartWidth - margin.left - margin.right, chartHeight - margin.top - margin.bottom);
-    return { canvas, margin, size, compact };
+    return { canvas, margin, size, compact, scale };
 }
 
 function wrapAxisLabel(selection, availableWidth) {
@@ -1151,7 +1160,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
         return;
     }
 
-    const { canvas, margin, size, compact } = getCompareChartLayout(plotDiv);
+    const { canvas, margin, size, compact, scale } = getCompareChartLayout(plotDiv);
     if (size < 100) return;
 
     const width = size;
@@ -1287,9 +1296,9 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
     updateAxesAndGrid();
 
     // Axis labels with responsive sizing
-    const labelFontSize = compact ? '13px' : '16px';
-    const xLabelY = height + 42;
-    const yLabelY = compact ? -43 : -49;
+    const labelFontSize = compact ? '0.8125rem' : '1rem';
+    const xLabelY = height + 42 * scale;
+    const yLabelY = (compact ? -43 : -49) * scale;
 
     // X axis label with tooltip
     svg.append('text')
@@ -1376,8 +1385,8 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
     }
 
     // Helper to get point radius
-    const getPointRadius = (d) => sizeScale && d.s_value != null ? sizeScale(d.s_value) : baseRadius;
-    const getHoverRadius = (d) => sizeScale && d.s_value != null ? sizeScale(d.s_value) * 1.5 : hoverRadiusFixed;
+    const getPointRadius = (d) => (sizeScale && d.s_value != null ? sizeScale(d.s_value) : baseRadius) * scale;
+    const getHoverRadius = (d) => (sizeScale && d.s_value != null ? sizeScale(d.s_value) * 1.5 : hoverRadiusFixed) * scale;
 
     // Track if we're in pan mode (zoomed in)
     const isZoomed = () => !!state.zoomState[plotNum];
@@ -1693,7 +1702,7 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
         return;
     }
 
-    const { canvas, margin, size, compact } = getCompareChartLayout(plotDiv);
+    const { canvas, margin, size, compact, scale } = getCompareChartLayout(plotDiv);
     if (size < 100) return;
 
     const width = size;
@@ -1789,9 +1798,9 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
             .tickFormat(formatAxisTick));
 
     // Axis labels with responsive sizing
-    const labelFontSize = compact ? '13px' : '16px';
-    const xLabelY = height + 42;
-    const yLabelY = compact ? -43 : -49;
+    const labelFontSize = compact ? '0.8125rem' : '1rem';
+    const xLabelY = height + 42 * scale;
+    const yLabelY = (compact ? -43 : -49) * scale;
 
     // X axis label with tooltip (for the index being displayed)
     svg.append('text')
@@ -2579,7 +2588,6 @@ function setupRawDataYearSlider() {
 // MULTISELECT WIDGET FUNCTIONS
 // ============================================
 
-// Setup continent multiselect
 function setMultiselectOpen(container, dropdown, open) {
     container.classList.toggle('open', open);
     dropdown.classList.toggle('open', open);
@@ -2593,13 +2601,17 @@ function setupMultiselectToggle(container, dropdown, searchInput) {
         setMultiselectOpen(container, dropdown, open);
         if (open) searchInput.focus();
     });
-
-    dropdown.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
-        setMultiselectOpen(container, dropdown, false);
-        wrapper.querySelector('.multiselect-toggle')?.focus();
-    });
 }
+
+document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const dropdown = document.querySelector('.multiselect-dropdown.open');
+    if (!dropdown) return;
+
+    const container = dropdown.closest('.multiselect-container');
+    setMultiselectOpen(container, dropdown, false);
+    container.querySelector('.multiselect-toggle')?.focus();
+});
 
 function setupContinentMultiselect() {
     const container = document.getElementById('continentMultiselect');
@@ -3172,11 +3184,11 @@ function calculateFittingTags(tagsContainer, items, createTagFn, createMoreTagFn
         return Math.min(3, items.length);
     }
 
-    const tagGap = 6; // 0.375rem gap
+    const tagGap = parseFloat(getComputedStyle(tagsContainer).columnGap);
 
     // Create temporary container for measurement (single row, no wrap)
     const tempContainer = document.createElement('div');
-    tempContainer.style.cssText = 'position: absolute; visibility: hidden; display: flex; flex-wrap: nowrap; gap: 6px; white-space: nowrap;';
+    tempContainer.style.cssText = 'position: absolute; visibility: hidden; display: flex; flex-wrap: nowrap; white-space: nowrap;';
     document.body.appendChild(tempContainer);
 
     let fittingCount = 0;
@@ -4314,6 +4326,7 @@ async function selectMapIndexOption(value, label, triggerChange = true) {
 
     // Update display
     valueDisplay.textContent = label;
+    valueDisplay.title = label;
     valueDisplay.classList.remove('placeholder');
     valueDisplay.classList.toggle('muted', value === '' && label === 'Size modality disabled');
 
@@ -4462,6 +4475,7 @@ async function selectMapContinentOption(value, label) {
 
     // Update display
     valueDisplay.textContent = label;
+    valueDisplay.title = label;
 
     // Update selected state in options
     optionsContainer.querySelectorAll('.searchable-select-option').forEach(opt => {
@@ -5761,7 +5775,8 @@ function renderLineChart(containerId, countryDataMap, indexInfo, countryColorMap
     if (!width || !height) return;
 
     // Margins
-    const margin = { top: 20, right: 20, bottom: 35, left: 55 };
+    const scale = getChartScale();
+    const margin = { top: 20 * scale, right: 20 * scale, bottom: 35 * scale, left: 55 * scale };
     const innerWidth = width - margin.left - margin.right;
     const innerHeight = height - margin.top - margin.bottom;
 
@@ -5871,7 +5886,7 @@ function renderLineChart(containerId, countryDataMap, indexInfo, countryColorMap
             .tickFormat(d3.format('d')));
         xAxisGroup.selectAll('text')
             .style('fill', textColor)
-            .style('font-size', '11px');
+            .style('font-size', '0.6875rem');
         xAxisGroup.select('.domain').style('stroke', gridColor);
         xAxisGroup.selectAll('.tick line').style('stroke', gridColor);
 
@@ -5881,7 +5896,7 @@ function renderLineChart(containerId, countryDataMap, indexInfo, countryColorMap
             .tickFormat(d => formatValue(d, indexInfo)));
         yAxisGroup.selectAll('text')
             .style('fill', textColor)
-            .style('font-size', '11px');
+            .style('font-size', '0.6875rem');
         yAxisGroup.select('.domain').style('stroke', gridColor);
         yAxisGroup.selectAll('.tick line').style('stroke', gridColor);
     }
@@ -6001,15 +6016,15 @@ function renderLineChart(containerId, countryDataMap, indexInfo, countryColorMap
             .attr('class', `dot dot-${countryCode}`)
             .attr('cx', d => xScale(d.year))
             .attr('cy', d => yScale(d.value))
-            .attr('r', 3)
+            .attr('r', 3 * scale)
             .attr('fill', color)
             .style('cursor', 'pointer')
             .on('mouseenter', function(event, d) {
-                d3.select(this).attr('r', 5);
+                d3.select(this).attr('r', 5 * scale);
                 showTimelineTooltip(event, d, indexInfo, countryCode, color);
             })
             .on('mouseleave', function() {
-                d3.select(this).attr('r', 3);
+                d3.select(this).attr('r', 3 * scale);
                 hideTimelineTooltip();
             });
         dotGroups.push(dots);
