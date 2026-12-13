@@ -5195,9 +5195,17 @@ footer {
         min-height: 16px;
     }
 
+    .raw-data-table th.name-col,
+    .raw-data-table td.name-col {
+        max-width: none;
+    }
+
     .raw-data-table td.name-col {
         white-space: normal;
-        overflow-wrap: anywhere;
+    }
+
+    .raw-data-table .country-prefix {
+        white-space: nowrap;
     }
 
     .raw-data-table th.continent-col,

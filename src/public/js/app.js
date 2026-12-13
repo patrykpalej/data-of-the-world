@@ -3957,10 +3957,17 @@ function renderRawDataTable() {
                 td.className = 'rank-col';
                 td.textContent = rowIndex + 1;
                 break;
-            case 'country_name':
+            case 'country_name': {
                 td.className = 'name-col';
-                td.innerHTML = emojiToHTML(row.country_display_name || row.country_name);
+                const [firstWord, ...rest] = (row.country_name || '').trim().split(/\s+/);
+                const prefix = document.createElement('span');
+                prefix.className = 'country-prefix';
+                prefix.innerHTML = emojiToHTML(row.flag);
+                prefix.append(firstWord);
+                td.append(prefix);
+                if (rest.length) td.append(' ' + rest.join(' '));
                 break;
+            }
             case 'continent':
                 td.className = 'continent-col';
                 td.textContent = row.continent;
