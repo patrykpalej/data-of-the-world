@@ -241,7 +241,7 @@ body {
 header {
     position: sticky;
     top: 0;
-    z-index: 100;
+    z-index: 1100;
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border-color);
 }
@@ -1625,10 +1625,6 @@ footer {
 
 /* Tablet Landscape / Medium Screen */
 @media (max-width: 1200px) {
-    .plot-2-only {
-        display: none !important;
-    }
-
     /* TABLET: All multiselect dropdowns - max 2 columns for groups */
     #countryOptions,
     #timelineCountryOptions,
@@ -3758,7 +3754,8 @@ footer {
     }
 
     .multiselect-continent-group .multiselect-collapsible-content {
-        max-height: 150px;
+        max-height: none;
+        overflow: visible;
     }
 
     /* Searchable select options - ensure text truncates */
@@ -4772,7 +4769,8 @@ footer {
 
 img.country-flag {
     height: 0.85em;
-    width: auto;
+    width: 1.1333em;
+    object-fit: contain;
     vertical-align: -0.05em;
     margin-right: 0.3em;
     display: inline;
@@ -4901,7 +4899,8 @@ img.country-flag {
     width: min(42rem, 195%);
     min-width: 100%;
     max-width: none;
-    max-height: min(29rem, 55svh);
+    max-height: min(29rem, max(15rem, 55svh));
+    isolation: isolate;
     overflow: hidden;
 }
 
@@ -4926,6 +4925,8 @@ img.country-flag {
     overflow-y: auto;
     grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
     overscroll-behavior: contain;
+    grid-auto-rows: max-content;
+    align-content: start;
 }
 
 :where(button, a, input, [tabindex]):focus-visible:not(:where(.searchable-select-search, .multiselect-search)),
@@ -4971,6 +4972,8 @@ img.country-flag {
 
 .raw-data-table-wrapper {
     height: clamp(22rem, 67svh, 47rem);
+    flex: none;
+    min-height: 0;
     max-height: none;
     box-shadow: var(--surface-shadow);
     scrollbar-gutter: stable;
@@ -5047,7 +5050,6 @@ img.country-flag {
 }
 
 .timeline-plots-grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
     gap: var(--panel-gap);
 }
 
@@ -5127,6 +5129,10 @@ footer {
 }
 
 @media (max-width: 1200px) {
+    .plot-2-only {
+        display: none;
+    }
+
     .compare-controls-panel {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -5148,7 +5154,7 @@ footer {
     }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 768px) {
     .compare-controls-panel,
     .map-filter-grid,
     .timeline-filter-grid {
@@ -5175,7 +5181,8 @@ footer {
     }
 
     .compare-year-modes .radio-label {
-        min-height: 38px;
+        min-height: 44px;
+        overflow-wrap: anywhere;
         gap: 0.25rem;
         line-height: 1.2;
         white-space: normal;
@@ -5223,4 +5230,74 @@ footer {
         animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
     }
+}
+
+/* Responsive controls and table readability */
+.raw-data-scroll-hint {
+    margin: 0 0 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 680px) {
+    .searchable-select-trigger {
+        height: auto;
+        padding-block: 0.5rem;
+    }
+    .searchable-select-value,
+    .map-filter-grid .searchable-select-value {
+        white-space: normal;
+        overflow: visible;
+        overflow-wrap: anywhere;
+        line-height: 1.35;
+    }
+    .raw-data-table { font-size: 0.8125rem; }
+    .raw-data-table td.rank-col { font-size: 0.8125rem; }
+    .raw-data-table th.index-col,
+    .raw-data-table td.index-col { min-width: 140px; }
+    .timeline-legend-item, .footer-heading, .footer-source,
+    .footer-made-by, .footer-author-link, .footer-source-code { font-size: 0.8125rem; }
+    .tabs {
+        display: flex;
+        overflow-x: auto;
+        overscroll-behavior-inline: contain;
+    }
+    .tab-btn { flex: 1 0 auto; padding-inline: 0.5rem; white-space: nowrap; }
+    .header-left h1 { font-size: 1rem; }
+}
+
+@media (pointer: coarse) {
+    .multiselect-input-wrapper {
+        height: auto;
+        padding: 0.375rem 0.375rem 0.375rem 0.625rem;
+    }
+
+    .multiselect-tag {
+        height: 44px;
+        padding: 0 0.75rem;
+        border-radius: 999px;
+    }
+
+    .multiselect-tag:has(.multiselect-tag-remove) {
+        padding-right: 0;
+        gap: 0;
+    }
+
+    .multiselect-tag-text {
+        max-width: 9rem;
+    }
+
+    .multiselect-tag-remove {
+        width: 44px;
+        height: 44px;
+        font-size: 1rem;
+        background: transparent;
+    }
+
+    .multiselect-toggle {
+        flex-basis: 44px;
+        min-height: 44px;
+    }
+    .legend-item { min-height: 44px; }
 }

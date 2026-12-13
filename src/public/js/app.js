@@ -2599,7 +2599,7 @@ function setupMultiselectToggle(container, dropdown, searchInput) {
     wrapper.addEventListener('click', () => {
         const open = !container.classList.contains('open');
         setMultiselectOpen(container, dropdown, open);
-        if (open) searchInput.focus();
+        if (open && !window.matchMedia('(pointer: coarse)').matches) searchInput.focus();
     });
 }
 
@@ -3188,14 +3188,14 @@ function calculateFittingTags(tagsContainer, items, createTagFn, createMoreTagFn
 
     // Create temporary container for measurement (single row, no wrap)
     const tempContainer = document.createElement('div');
-    tempContainer.style.cssText = 'position: absolute; visibility: hidden; display: flex; flex-wrap: nowrap; white-space: nowrap;';
+    tempContainer.style.cssText = 'position: absolute; visibility: hidden; display: flex; width: max-content; flex-wrap: nowrap; white-space: nowrap;';
     document.body.appendChild(tempContainer);
 
     let fittingCount = 0;
     let totalWidth = 0;
 
     // First, measure the "+n" tag to know how much space to reserve
-    const moreTagSample = createMoreTagFn(99); // Use 99 for max width estimation
+    const moreTagSample = createMoreTagFn(items.length - 1);
     tempContainer.appendChild(moreTagSample);
     const moreTagWidth = moreTagSample.getBoundingClientRect().width;
     moreTagSample.remove();
