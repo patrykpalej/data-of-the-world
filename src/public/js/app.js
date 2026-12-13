@@ -5689,6 +5689,7 @@ function renderTimelinePlots() {
 
     const selectedIndexes = Array.from(timelineTabState.selectedIndexes);
     const selectedCountries = Array.from(timelineTabState.selectedCountries);
+    const charts = [];
 
     // Build color map for countries
     const countryColorMap = {};
@@ -5753,7 +5754,11 @@ function renderTimelinePlots() {
             titleEl.addEventListener('mouseleave', hideAxisLabelTooltip);
         }
 
-        // Render the line chart with multiple countries
+        charts.push({ indexId, countryDataMap, indexInfo });
+    });
+
+    // Measure the chart surfaces after all cards are in the grid.
+    charts.forEach(({ indexId, countryDataMap, indexInfo }) => {
         renderLineChart(`chart-${indexId}`, countryDataMap, indexInfo, countryColorMap);
     });
 }
