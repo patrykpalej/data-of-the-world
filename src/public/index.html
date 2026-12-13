@@ -137,11 +137,6 @@
     <header>
         <div class="header-content">
             <div class="header-left">
-                <button id="hamburgerBtn" class="hamburger-btn" aria-label="Toggle menu">
-                    <span></span>
-                    <span></span>
-                    <span></span>
-                </button>
                 <img src="/favicons/favicon-64x64.png" alt="World data globe logo" class="brand-mark">
                 <div class="brand-group">
                     <h1 class="brand-logo">Data of the <span class="brand-accent">World</span></h1>
@@ -150,11 +145,11 @@
             </div>
 
             <!-- Navigation Tabs -->
-            <nav class="tabs" id="navTabs">
-                <button class="tab-btn active" data-tab="compare">Compare</button>
-                <button class="tab-btn" data-tab="timeline">Timeline</button>
-                <button class="tab-btn" data-tab="map">Map</button>
-                <button class="tab-btn" data-tab="raw-data">Raw Data</button>
+            <nav class="tabs" aria-label="Dashboard views">
+                <button class="tab-btn active" data-tab="compare" aria-controls="compare" aria-pressed="true">Compare</button>
+                <button class="tab-btn" data-tab="timeline" aria-controls="timeline" aria-pressed="false">Timeline</button>
+                <button class="tab-btn" data-tab="map" aria-controls="map" aria-pressed="false">Map</button>
+                <button class="tab-btn" data-tab="raw-data" aria-controls="raw-data" aria-pressed="false">Raw Data</button>
             </nav>
 
             <div class="header-controls">
@@ -182,7 +177,7 @@
                         View indicators description
                     </div>
                 </div>
-                <button id="themeToggle" class="control-btn">
+                <button id="themeToggle" class="control-btn" type="button" aria-label="Toggle color theme">
                     <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="5"></circle>
                         <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -209,13 +204,13 @@
                     <div class="axis-selector-group">
                         <div class="axis-selectors-stack">
                             <div class="axis-selector-row">
-                                <label>X:</label>
+                                <label id="xAxis1-label">X:</label>
                                 <div class="searchable-select" id="xAxis1-container" data-select-id="xAxis1">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="xAxis1-label xAxis1-value" aria-expanded="false" aria-controls="xAxis1-dropdown">
                                         <span class="searchable-select-value" id="xAxis1-value">Select indicator...</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="xAxis1-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -226,13 +221,13 @@
                                 </div>
                             </div>
                             <div class="axis-selector-row">
-                                <label>Y:</label>
+                                <label id="yAxis1-label">Y:</label>
                                 <div class="searchable-select" id="yAxis1-container" data-select-id="yAxis1">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="yAxis1-label yAxis1-value" aria-expanded="false" aria-controls="yAxis1-dropdown">
                                         <span class="searchable-select-value" id="yAxis1-value">Select indicator...</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="yAxis1-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -243,13 +238,13 @@
                                 </div>
                             </div>
                             <div class="axis-selector-row">
-                                <label>Size:</label>
+                                <label id="sizeAxis1-label">Size:</label>
                                 <div class="searchable-select" id="sizeAxis1-container" data-select-id="sizeAxis1">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="sizeAxis1-label sizeAxis1-value" aria-expanded="false" aria-controls="sizeAxis1-dropdown">
                                         <span class="searchable-select-value" id="sizeAxis1-value">Population</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="sizeAxis1-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -281,7 +276,7 @@
                     <div class="compare-year-content">
                         <div class="year-selector compare-year-selector">
                             <div class="year-selector-value">
-                                <input type="number" id="compareYearInput" class="year-selector-input">
+                                <input type="number" id="compareYearInput" aria-label="Year" class="year-selector-input">
                                 <svg class="year-edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                     <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -289,7 +284,7 @@
                             </div>
                             <div class="year-selector-slider">
                                 <span id="compareYearMin" class="year-selector-bound"></span>
-                                <input type="range" id="compareYearSlider" class="year-selector-range">
+                                <input type="range" id="compareYearSlider" aria-label="Year" class="year-selector-range">
                                 <span id="compareYearMax" class="year-selector-bound"></span>
                             </div>
                         </div>
@@ -314,13 +309,13 @@
                     <div class="axis-selector-group">
                         <div class="axis-selectors-stack">
                             <div class="axis-selector-row">
-                                <label>X:</label>
+                                <label id="xAxis2-label">X:</label>
                                 <div class="searchable-select" id="xAxis2-container" data-select-id="xAxis2">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="xAxis2-label xAxis2-value" aria-expanded="false" aria-controls="xAxis2-dropdown">
                                         <span class="searchable-select-value" id="xAxis2-value">Select indicator...</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="xAxis2-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -331,13 +326,13 @@
                                 </div>
                             </div>
                             <div class="axis-selector-row">
-                                <label>Y:</label>
+                                <label id="yAxis2-label">Y:</label>
                                 <div class="searchable-select" id="yAxis2-container" data-select-id="yAxis2">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="yAxis2-label yAxis2-value" aria-expanded="false" aria-controls="yAxis2-dropdown">
                                         <span class="searchable-select-value" id="yAxis2-value">Select indicator...</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="yAxis2-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -348,13 +343,13 @@
                                 </div>
                             </div>
                             <div class="axis-selector-row">
-                                <label>Size:</label>
+                                <label id="sizeAxis2-label">Size:</label>
                                 <div class="searchable-select" id="sizeAxis2-container" data-select-id="sizeAxis2">
-                                    <div class="searchable-select-trigger">
+                                    <button type="button" class="searchable-select-trigger" aria-labelledby="sizeAxis2-label sizeAxis2-value" aria-expanded="false" aria-controls="sizeAxis2-dropdown">
                                         <span class="searchable-select-value muted" id="sizeAxis2-value">Size modality disabled</span>
                                         <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                    </div>
-                                    <div class="searchable-select-dropdown">
+                                    </button>
+                                    <div class="searchable-select-dropdown" id="sizeAxis2-dropdown">
                                         <div class="searchable-select-search-wrapper">
                                             <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                             <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -407,7 +402,9 @@
                             <div class="multiselect-container" id="timelineCountryMultiselect">
                                 <div class="multiselect-input-wrapper">
                                     <div class="multiselect-tags" id="timelineCountryTags"></div>
-                                    <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <button type="button" class="multiselect-toggle" aria-label="Countries" aria-expanded="false" aria-controls="timelineCountryDropdown">
+                                        <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    </button>
                                 </div>
                                 <div class="multiselect-dropdown" id="timelineCountryDropdown">
                                     <div class="multiselect-search-wrapper">
@@ -442,7 +439,9 @@
                             <div class="multiselect-container" id="timelineIndexesMultiselect">
                                 <div class="multiselect-input-wrapper">
                                     <div class="multiselect-tags" id="timelineIndexesTags"></div>
-                                    <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <button type="button" class="multiselect-toggle" aria-label="Indicators" aria-expanded="false" aria-controls="timelineIndexesDropdown">
+                                        <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    </button>
                                 </div>
                                 <div class="multiselect-dropdown" id="timelineIndexesDropdown">
                                     <div class="multiselect-search-wrapper">
@@ -504,7 +503,7 @@
                             </label>
                             <div class="year-selector">
                                 <div class="year-selector-value">
-                                    <input type="number" id="mapYearInput" class="year-selector-input">
+                                    <input type="number" id="mapYearInput" aria-label="Year" class="year-selector-input">
                                     <svg class="year-edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -512,7 +511,7 @@
                                 </div>
                                 <div class="year-selector-slider">
                                     <span id="mapYearMin" class="year-selector-bound"></span>
-                                    <input type="range" id="mapYearSlider" class="year-selector-range">
+                                    <input type="range" id="mapYearSlider" aria-label="Year" class="year-selector-range">
                                     <span id="mapYearMax" class="year-selector-bound"></span>
                                 </div>
                             </div>
@@ -520,7 +519,7 @@
 
                         <!-- Continent Filter Card -->
                         <div class="filter-card">
-                            <label class="filter-label">
+                            <label id="mapContinent-label" class="filter-label">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="10"></circle>
                                     <line x1="2" y1="12" x2="22" y2="12"></line>
@@ -529,11 +528,11 @@
                                 Continent
                             </label>
                             <div class="searchable-select" id="mapContinent-container" data-select-id="mapContinent">
-                                <div class="searchable-select-trigger">
+                                <button type="button" class="searchable-select-trigger" aria-labelledby="mapContinent-label mapContinent-value" aria-expanded="false" aria-controls="mapContinent-dropdown">
                                     <span class="searchable-select-value" id="mapContinent-value">All continents</span>
                                     <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                </div>
-                                <div class="searchable-select-dropdown">
+                                </button>
+                                <div class="searchable-select-dropdown" id="mapContinent-dropdown">
                                     <div class="searchable-select-options" id="mapContinent-options"></div>
                                 </div>
                                 <input type="hidden" id="mapContinent" name="mapContinent" value="all">
@@ -542,7 +541,7 @@
 
                         <!-- Index Filter Card -->
                         <div class="filter-card">
-                            <label class="filter-label">
+                            <label id="mapIndex-label" class="filter-label">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <line x1="18" y1="20" x2="18" y2="10"></line>
                                     <line x1="12" y1="20" x2="12" y2="4"></line>
@@ -551,11 +550,11 @@
                                 Indicator
                             </label>
                             <div class="searchable-select" id="mapIndex-container" data-select-id="mapIndex">
-                                <div class="searchable-select-trigger">
+                                <button type="button" class="searchable-select-trigger" aria-labelledby="mapIndex-label mapIndex-value" aria-expanded="false" aria-controls="mapIndex-dropdown">
                                     <span class="searchable-select-value" id="mapIndex-value">Select indicator...</span>
                                     <svg class="searchable-select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                                </div>
-                                <div class="searchable-select-dropdown">
+                                </button>
+                                <div class="searchable-select-dropdown" id="mapIndex-dropdown">
                                     <div class="searchable-select-search-wrapper">
                                         <svg class="searchable-select-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.35-4.35"></path></svg>
                                         <input type="text" class="searchable-select-search" placeholder="Search indicator...">
@@ -596,7 +595,7 @@
                             </label>
                             <div class="year-selector">
                                 <div class="year-selector-value">
-                                    <input type="number" id="rawDataYearInput" class="year-selector-input">
+                                    <input type="number" id="rawDataYearInput" aria-label="Year" class="year-selector-input">
                                     <svg class="year-edit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                         <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                                         <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
@@ -604,7 +603,7 @@
                                 </div>
                                 <div class="year-selector-slider">
                                     <span id="rawDataYearMin" class="year-selector-bound"></span>
-                                    <input type="range" id="rawDataYearSlider" class="year-selector-range">
+                                    <input type="range" id="rawDataYearSlider" aria-label="Year" class="year-selector-range">
                                     <span id="rawDataYearMax" class="year-selector-bound"></span>
                                 </div>
                             </div>
@@ -622,7 +621,9 @@
                             <div class="multiselect-container" id="countryMultiselect">
                                 <div class="multiselect-input-wrapper">
                                     <div class="multiselect-tags" id="countryTags"></div>
-                                    <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <button type="button" class="multiselect-toggle" aria-label="Countries" aria-expanded="false" aria-controls="countryDropdown">
+                                        <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    </button>
                                 </div>
                                 <div class="multiselect-dropdown" id="countryDropdown">
                                     <div class="multiselect-search-wrapper">
@@ -657,7 +658,9 @@
                             <div class="multiselect-container" id="indexesMultiselect">
                                 <div class="multiselect-input-wrapper">
                                     <div class="multiselect-tags" id="indexesTags"></div>
-                                    <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    <button type="button" class="multiselect-toggle" aria-label="Indicators" aria-expanded="false" aria-controls="indexesDropdown">
+                                        <svg class="multiselect-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                                    </button>
                                 </div>
                                 <div class="multiselect-dropdown" id="indexesDropdown">
                                     <div class="multiselect-search-wrapper">
@@ -682,7 +685,7 @@
                 </div>
 
                 <!-- Data Table -->
-                <div class="raw-data-table-wrapper">
+                <div class="raw-data-table-wrapper" tabindex="0" role="region" aria-label="Raw data table">
                     <table class="raw-data-table" id="rawDataTable">
                         <thead>
                             <tr id="rawDataTableHeader">

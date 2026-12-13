@@ -211,7 +211,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     restoreTabEarly();
 
     // Initialize controls first (before loading data)
-    initializeHamburgerMenu();
     initializeTabs();
     initializeThemeToggle();
     initializeDownloadButton();
@@ -394,6 +393,17 @@ function getAxisLabelTooltip() {
     return axisLabelTooltip;
 }
 
+function positionTooltip(tooltip, event) {
+    const gap = 10;
+    const { width, height } = tooltip.node().getBoundingClientRect();
+    const right = window.innerWidth - width - gap;
+    const below = window.innerHeight - height - gap;
+    const left = event.clientX + gap <= right ? event.clientX + gap : event.clientX - width - gap;
+    tooltip
+        .style('left', `${Math.max(gap, Math.min(left, right))}px`)
+        .style('top', `${Math.max(gap, Math.min(event.clientY - 10, below))}px`);
+}
+
 // Show axis label tooltip
 function showAxisLabelTooltip(event, index) {
     const tooltip = getAxisLabelTooltip();
@@ -404,32 +414,7 @@ function showAxisLabelTooltip(event, index) {
     tooltip.html(html)
         .style('opacity', 1);
 
-    // Position the tooltip
-    const tooltipNode = tooltip.node();
-    const tooltipRect = tooltipNode.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    let left = event.clientX + 15;
-    let top = event.clientY - 10;
-
-    // Adjust if tooltip would go off right edge
-    if (left + tooltipRect.width > viewportWidth - 20) {
-        left = event.clientX - tooltipRect.width - 15;
-    }
-
-    // Adjust if tooltip would go off bottom edge
-    if (top + tooltipRect.height > viewportHeight - 20) {
-        top = viewportHeight - tooltipRect.height - 20;
-    }
-
-    // Ensure tooltip doesn't go off top edge
-    if (top < 10) {
-        top = 10;
-    }
-
-    tooltip.style('left', left + 'px')
-        .style('top', top + 'px');
+    positionTooltip(tooltip, event);
 }
 
 // Hide axis label tooltip
@@ -628,7 +613,7 @@ function selectSearchableOption(selectorId, value, label, triggerChange = true) 
     });
 
     // Close dropdown
-    container.classList.remove('open');
+    setSearchableSelectOpen(container, false);
 
     // Clear search
     const searchInput = container.querySelector('.searchable-select-search');
@@ -680,8 +665,13 @@ function filterSearchableOptions(selectorId, query) {
     }
 }
 
+function setSearchableSelectOpen(container, open) {
+    container.classList.toggle('open', open);
+    container.querySelector('.searchable-select-trigger').setAttribute('aria-expanded', String(open));
+}
+
 // Setup event handlers for searchable select
-function setupSearchableSelectEvents(selectorId) {
+function setupSearchableSelectEvents(selectorId, filterOptions = query => filterSearchableOptions(selectorId, query)) {
     const container = document.getElementById(`${selectorId}-container`);
     const trigger = container?.querySelector('.searchable-select-trigger');
     const searchInput = container?.querySelector('.searchable-select-search');
@@ -696,10 +686,10 @@ function setupSearchableSelectEvents(selectorId) {
 
         // Close all other searchable selects
         document.querySelectorAll('.searchable-select.open').forEach(el => {
-            if (el !== container) el.classList.remove('open');
+            if (el !== container) setSearchableSelectOpen(el, false);
         });
 
-        container.classList.toggle('open', !wasOpen);
+        setSearchableSelectOpen(container, !wasOpen);
 
         if (!wasOpen && searchInput) {
             setTimeout(() => searchInput.focus(), 10);
@@ -709,7 +699,7 @@ function setupSearchableSelectEvents(selectorId) {
     // Search input handler
     if (searchInput) {
         searchInput.addEventListener('input', (e) => {
-            filterSearchableOptions(selectorId, e.target.value);
+            filterOptions(e.target.value);
         });
 
         searchInput.addEventListener('click', (e) => {
@@ -719,11 +709,13 @@ function setupSearchableSelectEvents(selectorId) {
         // Keyboard navigation
         searchInput.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
-                container.classList.remove('open');
+                setSearchableSelectOpen(container, false);
+                trigger.focus();
             } else if (e.key === 'Enter') {
                 const visibleOption = container.querySelector('.searchable-select-option:not(.hidden)');
                 if (visibleOption) {
                     visibleOption.click();
+                    trigger.focus();
                 }
             }
         });
@@ -739,9 +731,7 @@ function setupSearchableSelectEvents(selectorId) {
 
 // Close searchable selects when clicking outside
 document.addEventListener('click', () => {
-    document.querySelectorAll('.searchable-select.open').forEach(el => {
-        el.classList.remove('open');
-    });
+    document.querySelectorAll('.searchable-select.open').forEach(el => setSearchableSelectOpen(el, false));
 });
 
 // Update shared compare year slider with current combined range
@@ -1106,6 +1096,49 @@ function calculateAveragedData(data, hasSize = false) {
     return averaged;
 }
 
+function getCompareChartLayout(plot) {
+    const canvas = d3.select(plot).append('div').attr('class', 'plot-canvas');
+    const chartWidth = canvas.node().clientWidth;
+    const chartHeight = canvas.node().clientHeight;
+    const compact = chartWidth < 410;
+    const margin = compact
+        ? { top: 16, right: 16, bottom: 58, left: 60 }
+        : { top: 20, right: 26, bottom: 60, left: 74 };
+    const size = Math.min(chartWidth - margin.left - margin.right, chartHeight - margin.top - margin.bottom);
+    return { canvas, margin, size, compact };
+}
+
+function wrapAxisLabel(selection, availableWidth) {
+    selection.each(function() {
+        if (this.getComputedTextLength() <= availableWidth) return;
+
+        const label = d3.select(this);
+        const words = label.text().split(/\s+/);
+        const x = label.attr('x');
+        const lines = [];
+        let line = [];
+        const measure = label.text('').append('tspan').attr('x', x);
+
+        for (const word of words) {
+            line.push(word);
+            measure.text(line.join(' '));
+            if (line.length > 1 && this.getComputedTextLength() > availableWidth) {
+                lines.push(line.slice(0, -1).join(' '));
+                line = [word];
+            }
+        }
+        lines.push(line.join(' '));
+        measure.remove();
+
+        label.selectAll('tspan')
+            .data(lines)
+            .join('tspan')
+            .attr('x', x)
+            .attr('dy', (_, index) => index ? '1.1em' : `${(1 - lines.length) * 0.55}em`)
+            .text(lineText => lineText);
+    });
+}
+
 // Render D3 scatter plot
 function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = null, sizeAxisId = null, sizeRange = null) {
     const plotDiv = document.getElementById(`plot${plotNum}`);
@@ -1114,43 +1147,18 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
     console.log(`Rendering plot ${plotNum} with ${data.length} data points`);
 
     if (data.length === 0) {
-        plotDiv.innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">No data available</div>';
+        plotDiv.innerHTML = '<div class="plot-empty">No data available</div>';
         return;
     }
 
-    // Responsive margins based on screen size
-    // Top margin increased to accommodate legend without overlap
-    const isSmallScreen = window.innerWidth < 768;
-    const isMediumScreen = window.innerWidth < 1024 && window.innerWidth >= 768;
+    const { canvas, margin, size, compact } = getCompareChartLayout(plotDiv);
+    if (size < 100) return;
 
-    let margin;
-    if (isSmallScreen) {
-        margin = { top: 40, right: 20, bottom: 60, left: 60 };
-    } else if (isMediumScreen) {
-        margin = { top: 45, right: 25, bottom: 65, left: 70 };
-    } else {
-        margin = { top: 50, right: 30, bottom: 70, left: 80 };
-    }
-
-    let width = plotDiv.clientWidth - margin.left - margin.right;
-    let height = plotDiv.clientHeight - margin.top - margin.bottom;
-
-    // Ensure plots are perfectly square - use the smaller dimension
-    const plotSize = Math.min(width, height);
-    width = plotSize;
-    height = plotSize;
-
-    // Ensure minimum dimensions
-    if (width < 100 || height < 100) {
-        console.warn(`Plot ${plotNum} dimensions too small: ${width}x${height}`);
-        return;
-    }
-
-    console.log(`Plot ${plotNum} square dimensions: ${width}x${height}`);
+    const width = size;
+    const height = size;
 
     // Create SVG
-    const svg = d3.select(`#plot${plotNum}`)
-        .append('svg')
+    const svg = canvas.append('svg')
         .attr('width', width + margin.left + margin.right)
         .attr('height', height + margin.top + margin.bottom)
         .append('g')
@@ -1206,7 +1214,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
     }
 
     // Responsive tick count
-    const tickCount = isSmallScreen ? 4 : (isMediumScreen ? 5 : 6);
+    const tickCount = compact ? 4 : 6;
 
     // Add clip path to prevent points from showing outside plot area
     svg.append('defs').append('clipPath')
@@ -1279,9 +1287,9 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
     updateAxesAndGrid();
 
     // Axis labels with responsive sizing
-    const labelFontSize = isSmallScreen ? '14px' : (isMediumScreen ? '16px' : '18px');
-    const xLabelY = isSmallScreen ? height + 45 : height + 50;
-    const yLabelY = isSmallScreen ? -35 : -45;
+    const labelFontSize = compact ? '13px' : '16px';
+    const xLabelY = height + 42;
+    const yLabelY = compact ? -43 : -49;
 
     // X axis label with tooltip
     svg.append('text')
@@ -1293,6 +1301,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
         .style('font-size', labelFontSize)
         .style('font-weight', '500')
         .text(xLabel)
+        .call(wrapAxisLabel, width + margin.right)
         .on('mouseenter', function(event) {
             showAxisLabelTooltip(event, xIndex);
         })
@@ -1314,6 +1323,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
         .style('font-size', labelFontSize)
         .style('font-weight', '500')
         .text(yLabel)
+        .call(wrapAxisLabel, height + margin.top)
         .on('mouseenter', function(event) {
             showAxisLabelTooltip(event, yIndex);
         })
@@ -1348,17 +1358,17 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
 
     // Responsive point sizes
     const baseRadius = year === 'all'
-        ? (isSmallScreen ? 2.5 : 3)
-        : (isSmallScreen ? 4 : 5);
+        ? (compact ? 2.5 : 3)
+        : (compact ? 4 : 5);
     const hoverRadiusFixed = year === 'all'
-        ? (isSmallScreen ? 5 : 6)
-        : (isSmallScreen ? 7 : 8);
+        ? (compact ? 5 : 6)
+        : (compact ? 7 : 8);
 
     // Size scale for variable point sizing
     let sizeScale = null;
     if (sizeAxisId && sizeRange && sizeRange.min_value != null && sizeRange.max_value != null) {
-        const minRadius = year === 'all' ? (isSmallScreen ? 1.5 : 2) : (isSmallScreen ? 2 : 3);
-        const maxRadius = year === 'all' ? (isSmallScreen ? 7 : 9) : (isSmallScreen ? 10 : 14);
+        const minRadius = year === 'all' ? (compact ? 1.5 : 2) : (compact ? 2 : 3);
+        const maxRadius = year === 'all' ? (compact ? 7 : 9) : (compact ? 10 : 14);
         sizeScale = d3.scaleSqrt()
             .domain([sizeRange.min_value, sizeRange.max_value])
             .range([minRadius, maxRadius])
@@ -1509,9 +1519,8 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
                 tooltipContent += `<br/>${sizeLabel}: ${formatTooltipValue(d.s_value)}`;
             }
 
-            tooltip.html(tooltipContent)
-                .style('left', (event.clientX + 10) + 'px')
-                .style('top', (event.clientY - 28) + 'px');
+            tooltip.html(tooltipContent);
+            positionTooltip(tooltip, event);
         })
         .on('mouseout', function(event, d) {
             d3.select(this)
@@ -1590,8 +1599,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
 
     // Add reset zoom button (show if there's a saved zoom state)
     const hasZoom = savedZoom && savedZoom.xAxis === xAxisId && savedZoom.yAxis === yAxisId;
-    const resetButton = d3.select(`#plot${plotNum}`)
-        .append('button')
+    const resetButton = canvas.append('button')
         .attr('class', 'reset-zoom-btn')
         .style('display', hasZoom ? 'block' : 'none')
         .text(t('reset-zoom'))
@@ -1603,16 +1611,6 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
             resetZoom();
         }
     });
-
-    // Calculate legend offset to center it over the chart area (not the plot div)
-    // The chart area is offset by margin.left from the plot div's left edge
-    const legendOffset = (margin.left - margin.right) / 2;
-
-    // Always create legend placeholder to reserve space
-    const legendPlaceholder = d3.select(`#plot${plotNum}`)
-        .append('div')
-        .attr('class', 'legend-placeholder')
-        .style('left', `calc(50% + ${legendOffset}px)`);
 
     // Add continent legend if coloring by continent
     if (colorByContinent) {
@@ -1634,26 +1632,25 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
 
         const legend = d3.select(`#plot${plotNum}`)
             .append('div')
-            .attr('class', 'continent-legend')
-            .style('left', `calc(50% + ${legendOffset}px)`);
+            .attr('class', 'continent-legend');
 
         continentsInData.forEach(continentEn => {
             const isHidden = hiddenContinents.has(continentEn);
-            const item = legend.append('div')
+            const item = legend.append('button')
+                .attr('type', 'button')
                 .attr('class', 'legend-item' + (isHidden ? ' legend-item-hidden' : ''))
-                .style('cursor', 'pointer')
-                .style('opacity', isHidden ? 0.3 : 1)
+                .attr('aria-pressed', String(!isHidden))
                 .on('click', function() {
                     // Toggle continent visibility
                     if (hiddenContinents.has(continentEn)) {
                         hiddenContinents.delete(continentEn);
                         d3.select(this)
-                            .style('opacity', null)
+                            .attr('aria-pressed', 'true')
                             .classed('legend-item-hidden', false);
                     } else {
                         hiddenContinents.add(continentEn);
                         d3.select(this)
-                            .style('opacity', 0.3)
+                            .attr('aria-pressed', 'false')
                             .classed('legend-item-hidden', true);
                     }
 
@@ -1665,7 +1662,7 @@ function renderScatterPlot(plotNum, data, xAxisId, yAxisId, year, fixedRange = n
                     });
                 });
 
-            item.append('div')
+            item.append('span')
                 .attr('class', 'legend-color')
                 .style('background-color', continentColors[continentEn]);
 
@@ -1692,43 +1689,18 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
     console.log(`Rendering histogram for plot ${plotNum} with ${data.length} data points`);
 
     if (data.length === 0) {
-        plotDiv.innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">No data available</div>';
+        plotDiv.innerHTML = '<div class="plot-empty">No data available</div>';
         return;
     }
 
-    // Responsive margins based on screen size
-    // Top margin increased to accommodate legend without overlap
-    const isSmallScreen = window.innerWidth < 768;
-    const isMediumScreen = window.innerWidth < 1024 && window.innerWidth >= 768;
+    const { canvas, margin, size, compact } = getCompareChartLayout(plotDiv);
+    if (size < 100) return;
 
-    let margin;
-    if (isSmallScreen) {
-        margin = { top: 40, right: 20, bottom: 60, left: 60 };
-    } else if (isMediumScreen) {
-        margin = { top: 45, right: 25, bottom: 65, left: 70 };
-    } else {
-        margin = { top: 50, right: 30, bottom: 70, left: 80 };
-    }
-
-    let width = plotDiv.clientWidth - margin.left - margin.right;
-    let height = plotDiv.clientHeight - margin.top - margin.bottom;
-
-    // Ensure plots are perfectly square - use the smaller dimension
-    const plotSize = Math.min(width, height);
-    width = plotSize;
-    height = plotSize;
-
-    // Ensure minimum dimensions
-    if (width < 100 || height < 100) {
-        console.warn(`Plot ${plotNum} dimensions too small: ${width}x${height}`);
-        return;
-    }
-
-    console.log(`Plot ${plotNum} square dimensions: ${width}x${height}`);
+    const width = size;
+    const height = size;
 
     // Create SVG
-    const svg = d3.select(`#plot${plotNum}`)
-        .append('svg')
+    const svg = canvas.append('svg')
         .attr('width', width + margin.left + margin.right)
         .attr('height', height + margin.top + margin.bottom)
         .append('g')
@@ -1748,7 +1720,7 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
     })).filter(d => d.value != null);
 
     if (values.length === 0) {
-        plotDiv.innerHTML = '<div style="display: flex; align-items: center; justify-content: center; height: 100%; color: var(--text-secondary);">No data available</div>';
+        plotDiv.innerHTML = '<div class="plot-empty">No data available</div>';
         return;
     }
 
@@ -1791,7 +1763,7 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
         .nice();
 
     // Responsive tick count
-    const tickCount = isSmallScreen ? 4 : (isMediumScreen ? 5 : 6);
+    const tickCount = compact ? 4 : 6;
 
     // Grid lines
     svg.append('g')
@@ -1817,9 +1789,9 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
             .tickFormat(formatAxisTick));
 
     // Axis labels with responsive sizing
-    const labelFontSize = isSmallScreen ? '14px' : (isMediumScreen ? '16px' : '18px');
-    const xLabelY = isSmallScreen ? height + 45 : height + 50;
-    const yLabelY = isSmallScreen ? -35 : -45;
+    const labelFontSize = compact ? '13px' : '16px';
+    const xLabelY = height + 42;
+    const yLabelY = compact ? -43 : -49;
 
     // X axis label with tooltip (for the index being displayed)
     svg.append('text')
@@ -1831,6 +1803,7 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
         .style('font-size', labelFontSize)
         .style('font-weight', '500')
         .text(label)
+        .call(wrapAxisLabel, width + margin.right)
         .on('mouseenter', function(event) {
             showAxisLabelTooltip(event, index);
         })
@@ -2005,9 +1978,8 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
 
             const tooltipContent = `<strong>Range: ${formatTooltipValue(d.x0)} – ${formatTooltipValue(d.x1)}</strong><br/><span style="color: var(--text-secondary); font-size: 0.8125rem;">Count: ${visibleData.length}</span><br/><div style="max-height: 200px; overflow-y: auto; margin-top: 0.5rem;">${countriesHtml}</div>`;
 
-            tooltip.html(tooltipContent)
-                .style('left', (event.clientX + 10) + 'px')
-                .style('top', (event.clientY - 28) + 'px');
+            tooltip.html(tooltipContent);
+            positionTooltip(tooltip, event);
         })
         .on('mouseout', function() {
             // Reset opacity for all segments
@@ -2034,15 +2006,6 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
             }, 100);
         });
 
-    // Calculate legend offset to center it over the chart area (not the plot div)
-    const legendOffset = (margin.left - margin.right) / 2;
-
-    // Always create legend placeholder to reserve space
-    const legendPlaceholder = d3.select(`#plot${plotNum}`)
-        .append('div')
-        .attr('class', 'legend-placeholder')
-        .style('left', `calc(50% + ${legendOffset}px)`);
-
     // Add continent legend if coloring by continent
     if (colorByContinent) {
         // Get unique continents from the data (use English for keys/colors)
@@ -2068,26 +2031,25 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
 
         const legend = d3.select(`#plot${plotNum}`)
             .append('div')
-            .attr('class', 'continent-legend')
-            .style('left', `calc(50% + ${legendOffset}px)`);
+            .attr('class', 'continent-legend');
 
         continentsInData.forEach(continentEn => {
             const isHidden = hiddenContinents.has(continentEn);
-            const item = legend.append('div')
+            const item = legend.append('button')
+                .attr('type', 'button')
                 .attr('class', 'legend-item' + (isHidden ? ' legend-item-hidden' : ''))
-                .style('cursor', 'pointer')
-                .style('opacity', isHidden ? 0.3 : 1)
+                .attr('aria-pressed', String(!isHidden))
                 .on('click', function() {
                     // Toggle continent visibility
                     if (hiddenContinents.has(continentEn)) {
                         hiddenContinents.delete(continentEn);
                         d3.select(this)
-                            .style('opacity', null)
+                            .attr('aria-pressed', 'true')
                             .classed('legend-item-hidden', false);
                     } else {
                         hiddenContinents.add(continentEn);
                         d3.select(this)
-                            .style('opacity', 0.3)
+                            .attr('aria-pressed', 'false')
                             .classed('legend-item-hidden', true);
                     }
 
@@ -2122,7 +2084,7 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
                     });
                 });
 
-        item.append('div')
+        item.append('span')
             .attr('class', 'legend-color')
             .style('background-color', continentColors[continentEn]);
 
@@ -2140,87 +2102,17 @@ function renderHistogram(plotNum, data, indexId, year, fixedRange = null) {
         .text(`Points: ${data.length.toLocaleString('fr-FR')}`);
 }
 
-// Close all open dropdowns (multiselects and searchable selects)
-function closeAllDropdowns() {
-    // Close all multiselect dropdowns
-    document.querySelectorAll('.multiselect-container.open').forEach(container => {
-        container.classList.remove('open');
-        const dropdown = container.querySelector('.multiselect-dropdown');
-        if (dropdown) dropdown.classList.remove('open');
-    });
-
-    // Close all searchable select dropdowns
-    document.querySelectorAll('.searchable-select.open').forEach(container => {
-        container.classList.remove('open');
-    });
-}
-
-// Initialize hamburger menu
-function initializeHamburgerMenu() {
-    const hamburgerBtn = document.getElementById('hamburgerBtn');
-    const navTabs = document.getElementById('navTabs');
-    const body = document.body;
-
-    if (!hamburgerBtn || !navTabs) {
-        console.log('Hamburger menu not found (desktop view)');
-        return;
-    }
-
-    // Toggle menu on hamburger button click
-    hamburgerBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-
-        // Close all dropdowns when opening hamburger menu
-        if (!hamburgerBtn.classList.contains('active')) {
-            closeAllDropdowns();
-        }
-
-        hamburgerBtn.classList.toggle('active');
-        navTabs.classList.toggle('active');
-        body.classList.toggle('menu-open');
-    });
-
-    // Close menu when clicking on overlay
-    body.addEventListener('click', (e) => {
-        if (body.classList.contains('menu-open') &&
-            !navTabs.contains(e.target) &&
-            !hamburgerBtn.contains(e.target)) {
-            hamburgerBtn.classList.remove('active');
-            navTabs.classList.remove('active');
-            body.classList.remove('menu-open');
-        }
-    });
-
-    // Close menu when clicking on a tab
-    const tabButtons = document.querySelectorAll('.tab-btn');
-    tabButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            // On mobile, close the menu after selecting a tab
-            if (window.innerWidth <= 1200) {
-                hamburgerBtn.classList.remove('active');
-                navTabs.classList.remove('active');
-                body.classList.remove('menu-open');
-            }
-        });
-    });
-
-    // Close menu on window resize if it's open and we're back to desktop
-    window.addEventListener('resize', () => {
-        if (window.innerWidth > 1200 && body.classList.contains('menu-open')) {
-            hamburgerBtn.classList.remove('active');
-            navTabs.classList.remove('active');
-            body.classList.remove('menu-open');
-        }
-    });
-}
-
 // Switch to a specific tab
 function switchToTab(targetTab) {
     const tabButtons = document.querySelectorAll('.tab-btn');
     const tabContents = document.querySelectorAll('.tab-content');
 
     // Remove active class from all tabs
-    tabButtons.forEach(btn => btn.classList.remove('active'));
+    tabButtons.forEach(button => {
+        const isCurrent = button.dataset.tab === targetTab;
+        button.classList.toggle('active', isCurrent);
+        button.setAttribute('aria-pressed', String(isCurrent));
+    });
     tabContents.forEach(content => content.classList.remove('active'));
 
     // Add active class to target tab
@@ -2228,7 +2120,6 @@ function switchToTab(targetTab) {
     const targetContent = document.getElementById(targetTab);
 
     if (targetButton && targetContent) {
-        targetButton.classList.add('active');
         targetContent.classList.add('active');
 
         // Save to localStorage
@@ -2238,7 +2129,8 @@ function switchToTab(targetTab) {
         if (targetTab === 'raw-data') {
             initializeRawDataTab();
         } else if (targetTab === 'map') {
-            initializeMapTab();
+            if (mapState.initialized) renderMap();
+            else initializeMapTab();
         } else if (targetTab === 'timeline') {
             initializeTimelineTab();
         } else if (targetTab === 'compare') {
@@ -2498,121 +2390,6 @@ const rawDataState = {
 // Index columns configuration (loaded from API)
 let indexColumns = [];
 
-function measureCountryOptionWidth(label) {
-    const measurer = document.createElement('div');
-    measurer.style.cssText = [
-        'position:absolute',
-        'visibility:hidden',
-        'pointer-events:none',
-        'display:inline-flex',
-        'align-items:center',
-        'gap:10px',
-        'padding:8px 12px',
-        'white-space:nowrap',
-        'overflow:visible',
-        'width:auto',
-        'min-width:0',
-        'font-size:0.875rem',
-        'line-height:1.4'
-    ].join(';');
-
-    const checkbox = document.createElement('div');
-    checkbox.style.cssText = 'width:16px;height:16px;flex:0 0 16px;';
-
-    const textSpan = document.createElement('span');
-    textSpan.textContent = label;
-    textSpan.style.cssText = 'white-space:nowrap;overflow:visible;text-overflow:clip;';
-
-    measurer.appendChild(checkbox);
-    measurer.appendChild(textSpan);
-    document.body.appendChild(measurer);
-
-    const width = measurer.getBoundingClientRect().width;
-    measurer.remove();
-    return width;
-}
-
-// Measure the longest country label and set dropdown width so expanding doesn't resize layout
-function updateCountryDropdownWidth() {
-    const dropdown = document.getElementById('countryDropdown');
-    const optionsContainer = document.getElementById('countryOptions');
-    if (!dropdown || !optionsContainer || !rawDataState.allCountries.length) return;
-
-    const groupedCountries = getCountriesByContinent();
-    if (!groupedCountries.length) return;
-
-    const minColumnWidth = 220;
-    const gap = 8; // 0.5rem gap
-    const containerPadding = 16; // total horizontal padding for #countryOptions
-    const maxWidth = Math.min(window.innerWidth * 0.95, 1200);
-
-    // Track widths by the three grid columns (index 0..2 based on rendering order)
-    const widthsByColumn = [minColumnWidth, minColumnWidth, minColumnWidth];
-    const headerBuffer = 48; // space for continent title and action buttons
-
-    groupedCountries.forEach((group, idx) => {
-        const longest = group.countries.reduce((max, country) => {
-            return country.label.length > max.length ? country.label : max;
-        }, '');
-        const labelWidth = longest ? measureCountryOptionWidth(longest) + headerBuffer : minColumnWidth;
-        const col = idx % 3;
-        widthsByColumn[col] = Math.max(widthsByColumn[col], Math.min(labelWidth, maxWidth));
-    });
-
-    // Apply exact column widths to the grid (3 columns, no extra space)
-    const columnTemplate = widthsByColumn.map(w => `${w}px`).join(' ');
-    optionsContainer.style.gridTemplateColumns = columnTemplate;
-
-    const columns = Math.min(3, groupedCountries.length);
-    const baseWidth = widthsByColumn.slice(0, columns).reduce((sum, w) => sum + w, 0);
-    const computedWidth = baseWidth + gap * Math.max(0, columns - 1) + containerPadding;
-    const minWidth = minColumnWidth * columns + gap * Math.max(0, columns - 1) + containerPadding;
-    const finalWidth = Math.min(Math.max(computedWidth, minWidth), maxWidth);
-
-    dropdown.style.width = `${finalWidth}px`;
-    dropdown.style.minWidth = `${finalWidth}px`;
-}
-
-// Measure and set Timeline tab dropdown width with fixed 3-column layout
-function updateTimelineDropdownWidth() {
-    const dropdown = document.getElementById('timelineCountryDropdown');
-    const optionsContainer = document.getElementById('timelineCountryOptions');
-    if (!dropdown || !optionsContainer || !timelineTabState.allCountries.length) return;
-
-    const groupedCountries = getTimelineTabByContinent();
-    if (!groupedCountries.length) return;
-
-    const minColumnWidth = 220;
-    const gap = 8; // 0.5rem gap
-    const containerPadding = 16; // total horizontal padding for #timelineCountryOptions
-    const maxWidth = Math.min(window.innerWidth * 0.95, 1200);
-
-    // Track widths by the three grid columns (index 0..2 based on rendering order)
-    const widthsByColumn = [minColumnWidth, minColumnWidth, minColumnWidth];
-    const headerBuffer = 48; // space for continent title and action buttons
-
-    groupedCountries.forEach((group, idx) => {
-        const longest = group.countries.reduce((max, country) => {
-            return country.label.length > max.length ? country.label : max;
-        }, '');
-        const labelWidth = longest ? measureCountryOptionWidth(longest) + headerBuffer : minColumnWidth;
-        const col = idx % 3;
-        widthsByColumn[col] = Math.max(widthsByColumn[col], Math.min(labelWidth, maxWidth));
-    });
-
-    const columns = Math.min(3, groupedCountries.length);
-    const columnTemplate = widthsByColumn.slice(0, columns).map(w => `${w}px`).join(' ');
-    optionsContainer.style.gridTemplateColumns = columnTemplate;
-
-    const baseWidth = widthsByColumn.slice(0, columns).reduce((sum, w) => sum + w, 0);
-    const computedWidth = baseWidth + gap * Math.max(0, columns - 1) + containerPadding;
-    const minWidth = minColumnWidth * columns + gap * Math.max(0, columns - 1) + containerPadding;
-    const finalWidth = Math.min(Math.max(computedWidth, minWidth), maxWidth);
-
-    dropdown.style.width = `${finalWidth}px`;
-    dropdown.style.minWidth = `${finalWidth}px`;
-}
-
 // Initialize Raw Data tab
 async function initializeRawDataTab() {
     if (rawDataState.initialized) return;
@@ -2636,7 +2413,8 @@ async function initializeRawDataTab() {
     setupContinentMultiselect();
     setupCountryMultiselect();
     setupIndexesMultiselect();
-    window.addEventListener('resize', updateCountryDropdownWidth);
+    observeTagWidth('countryTags', renderCountryTags);
+    observeTagWidth('indexesTags', renderIndexesTags);
 
     // Set up event listeners
     setupRawDataEventListeners();
@@ -2802,6 +2580,27 @@ function setupRawDataYearSlider() {
 // ============================================
 
 // Setup continent multiselect
+function setMultiselectOpen(container, dropdown, open) {
+    container.classList.toggle('open', open);
+    dropdown.classList.toggle('open', open);
+    container.querySelector('.multiselect-toggle')?.setAttribute('aria-expanded', String(open));
+}
+
+function setupMultiselectToggle(container, dropdown, searchInput) {
+    const wrapper = container.querySelector('.multiselect-input-wrapper');
+    wrapper.addEventListener('click', () => {
+        const open = !container.classList.contains('open');
+        setMultiselectOpen(container, dropdown, open);
+        if (open) searchInput.focus();
+    });
+
+    dropdown.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        setMultiselectOpen(container, dropdown, false);
+        wrapper.querySelector('.multiselect-toggle')?.focus();
+    });
+}
+
 function setupContinentMultiselect() {
     const container = document.getElementById('continentMultiselect');
     const searchInput = document.getElementById('continentSearch');
@@ -2816,17 +2615,7 @@ function setupContinentMultiselect() {
     renderContinentOptions();
 
     // Click on input wrapper toggles dropdown
-    container.querySelector('.multiselect-input-wrapper').addEventListener('click', () => {
-        const isOpen = container.classList.contains('open');
-        if (isOpen) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
-        } else {
-            container.classList.add('open');
-            dropdown.classList.add('open');
-            searchInput.focus();
-        }
-    });
+    setupMultiselectToggle(container, dropdown, searchInput);
 
     // Search filtering
     searchInput.addEventListener('input', (e) => {
@@ -2855,8 +2644,7 @@ function setupContinentMultiselect() {
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!container.contains(e.target)) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
+            setMultiselectOpen(container, dropdown, false);
             searchInput.value = '';
             filterMultiselectOptions('continent', '');
         }
@@ -2881,17 +2669,7 @@ function setupCountryMultiselect() {
     renderCountryOptions();
 
     // Click on input wrapper toggles dropdown
-    container.querySelector('.multiselect-input-wrapper').addEventListener('click', () => {
-        const isOpen = container.classList.contains('open');
-        if (isOpen) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
-        } else {
-            container.classList.add('open');
-            dropdown.classList.add('open');
-            searchInput.focus();
-        }
-    });
+    setupMultiselectToggle(container, dropdown, searchInput);
 
     // Search filtering
     searchInput.addEventListener('input', (e) => {
@@ -2926,11 +2704,9 @@ function setupCountryMultiselect() {
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!container.contains(e.target)) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
+            setMultiselectOpen(container, dropdown, false);
             searchInput.value = '';
             filterMultiselectOptions('country', '');
-            updateCountryDropdownWidth();
         }
     });
 
@@ -2953,17 +2729,7 @@ function setupIndexesMultiselect() {
     renderIndexesOptions();
 
     // Click on input wrapper toggles dropdown
-    container.querySelector('.multiselect-input-wrapper').addEventListener('click', () => {
-        const isOpen = container.classList.contains('open');
-        if (isOpen) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
-        } else {
-            container.classList.add('open');
-            dropdown.classList.add('open');
-            searchInput.focus();
-        }
-    });
+    setupMultiselectToggle(container, dropdown, searchInput);
 
     // Search filtering
     searchInput.addEventListener('input', (e) => {
@@ -3000,8 +2766,7 @@ function setupIndexesMultiselect() {
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!container.contains(e.target)) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
+            setMultiselectOpen(container, dropdown, false);
             searchInput.value = '';
             filterMultiselectOptions('indexes', '');
         }
@@ -3358,7 +3123,6 @@ function renderCountryOptions() {
     });
 
     // Update dropdown sizing based on current content
-    updateCountryDropdownWidth();
 }
 
 // Toggle continent selection
@@ -3383,6 +3147,19 @@ function toggleCountrySelection(countryCode) {
     renderCountryOptions();
     renderCountryTags();
     applyRawDataFilters();
+}
+
+// Recalculate the visible pills when a filter's width changes or its tab becomes visible.
+function observeTagWidth(id, renderTags) {
+    const container = document.getElementById(id);
+    if (!container) return;
+
+    let previousWidth = container.clientWidth;
+    new ResizeObserver(([entry]) => {
+        const width = entry.contentRect.width;
+        if (width && width !== previousWidth) renderTags();
+        previousWidth = width;
+    }).observe(container);
 }
 
 // Calculate how many tags fit in the container (single row)
@@ -3824,6 +3601,7 @@ function updateRawDataStickyDivider() {
     let boundary = 0;
 
     stickyCells.forEach(cell => {
+        if (getComputedStyle(cell).position !== 'sticky') return;
         const rect = cell.getBoundingClientRect();
         const rightEdge = rect.right - wrapperRect.left;
         boundary = Math.max(boundary, rightEdge);
@@ -4517,7 +4295,7 @@ async function setupMapIndexSelector() {
     }
 
     // Setup event handlers
-    setupMapIndexSearchableSelectEvents();
+    setupSearchableSelectEvents(selectorId, filterMapIndexOptions);
 }
 
 // Select an option in map index searchable dropdown
@@ -4545,7 +4323,7 @@ async function selectMapIndexOption(value, label, triggerChange = true) {
     });
 
     // Close dropdown
-    container.classList.remove('open');
+    setSearchableSelectOpen(container, false);
 
     // Clear search
     const searchInput = container.querySelector('.searchable-select-search');
@@ -4615,64 +4393,6 @@ function filterMapIndexOptions(query) {
     }
 }
 
-// Setup event handlers for map index searchable select
-function setupMapIndexSearchableSelectEvents() {
-    const selectorId = 'mapIndex';
-    const container = document.getElementById(`${selectorId}-container`);
-    const trigger = container?.querySelector('.searchable-select-trigger');
-    const searchInput = container?.querySelector('.searchable-select-search');
-    const dropdown = container?.querySelector('.searchable-select-dropdown');
-
-    if (!container || !trigger) return;
-
-    // Toggle dropdown on trigger click
-    trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const wasOpen = container.classList.contains('open');
-
-        // Close all other searchable selects
-        document.querySelectorAll('.searchable-select.open').forEach(el => {
-            if (el !== container) el.classList.remove('open');
-        });
-
-        container.classList.toggle('open', !wasOpen);
-
-        if (!wasOpen && searchInput) {
-            setTimeout(() => searchInput.focus(), 10);
-        }
-    });
-
-    // Search input handler
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            filterMapIndexOptions(e.target.value);
-        });
-
-        searchInput.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-
-        // Keyboard navigation
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                container.classList.remove('open');
-            } else if (e.key === 'Enter') {
-                const visibleOption = container.querySelector('.searchable-select-option:not(.hidden)');
-                if (visibleOption) {
-                    visibleOption.click();
-                }
-            }
-        });
-    }
-
-    // Prevent dropdown clicks from closing
-    if (dropdown) {
-        dropdown.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-    }
-}
-
 // Setup continent selector for map
 function setupMapContinentSelector() {
     const selectorId = 'mapContinent';
@@ -4723,7 +4443,7 @@ function setupMapContinentSelector() {
     mapState.currentContinent = 'all';
 
     // Setup event handlers
-    setupMapContinentSearchableSelectEvents();
+    setupSearchableSelectEvents(selectorId, filterMapContinentOptions);
 }
 
 // Select an option in map continent searchable dropdown
@@ -4749,7 +4469,7 @@ async function selectMapContinentOption(value, label) {
     });
 
     // Close dropdown
-    container.classList.remove('open');
+    setSearchableSelectOpen(container, false);
 
     // Clear search
     const searchInput = container.querySelector('.searchable-select-search');
@@ -4798,64 +4518,6 @@ function filterMapContinentOptions(query) {
         noResultsEl.style.display = 'block';
     } else if (noResultsEl) {
         noResultsEl.style.display = 'none';
-    }
-}
-
-// Setup event handlers for map continent searchable select
-function setupMapContinentSearchableSelectEvents() {
-    const selectorId = 'mapContinent';
-    const container = document.getElementById(`${selectorId}-container`);
-    const trigger = container?.querySelector('.searchable-select-trigger');
-    const searchInput = container?.querySelector('.searchable-select-search');
-    const dropdown = container?.querySelector('.searchable-select-dropdown');
-
-    if (!container || !trigger) return;
-
-    // Toggle dropdown on trigger click
-    trigger.addEventListener('click', (e) => {
-        e.stopPropagation();
-        const wasOpen = container.classList.contains('open');
-
-        // Close all other searchable selects
-        document.querySelectorAll('.searchable-select.open').forEach(el => {
-            if (el !== container) el.classList.remove('open');
-        });
-
-        container.classList.toggle('open', !wasOpen);
-
-        if (!wasOpen && searchInput) {
-            setTimeout(() => searchInput.focus(), 10);
-        }
-    });
-
-    // Search input handler
-    if (searchInput) {
-        searchInput.addEventListener('input', (e) => {
-            filterMapContinentOptions(e.target.value);
-        });
-
-        searchInput.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
-
-        // Keyboard navigation
-        searchInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                container.classList.remove('open');
-            } else if (e.key === 'Enter') {
-                const visibleOption = container.querySelector('.searchable-select-option:not(.hidden)');
-                if (visibleOption) {
-                    visibleOption.click();
-                }
-            }
-        });
-    }
-
-    // Prevent dropdown clicks from closing
-    if (dropdown) {
-        dropdown.addEventListener('click', (e) => {
-            e.stopPropagation();
-        });
     }
 }
 
@@ -4964,7 +4626,7 @@ function getColorForValue(value, min, max) {
 // Render the map
 function renderMap() {
     const container = document.getElementById('worldMap');
-    if (!container || !mapState.geoData) {
+    if (!container || !mapState.geoData || !container.clientWidth) {
         console.log('Cannot render map: container or geoData missing');
         return;
     }
@@ -4974,8 +4636,7 @@ function renderMap() {
 
     // Get container dimensions
     const containerRect = container.getBoundingClientRect();
-    const width = containerRect.width || 800;
-    const height = containerRect.height || 500;
+    const { width, height } = containerRect;
 
     // Create SVG
     const svg = d3.select('#worldMap')
@@ -5174,14 +4835,11 @@ function renderMap() {
             }
 
             tooltip.html(tooltipContent)
-                .style('left', (event.clientX + 15) + 'px')
-                .style('top', (event.clientY - 10) + 'px')
                 .style('opacity', 1);
+            positionTooltip(tooltip, event);
         })
         .on('mousemove', function(event) {
-            tooltip
-                .style('left', (event.clientX + 15) + 'px')
-                .style('top', (event.clientY - 10) + 'px');
+            positionTooltip(tooltip, event);
         })
         .on('mouseout', function() {
             d3.select(this)
@@ -5215,7 +4873,7 @@ function updateMapLegend(minValue, maxValue, indexLabel) {
     legendContainer.innerHTML = `
         <div class="map-legend-row">
             <span class="map-legend-label min">${formatValue(minValue)}</span>
-            <svg width="200" height="12" style="display: block;">
+            <svg class="map-legend-gradient" width="200" height="12" viewBox="0 0 200 12" preserveAspectRatio="none" aria-hidden="true">
                 <defs>
                     <linearGradient id="${gradientId}" x1="0%" y1="0%" x2="100%" y2="0%">
                         <stop offset="0%" style="stop-color:${d3.interpolateViridis(0)}"/>
@@ -5387,8 +5045,8 @@ async function initializeTimelineTab() {
 
     // Set up indexes multiselect
     setupTimelineIndexesMultiselect();
-
-    window.addEventListener('resize', updateTimelineDropdownWidth);
+    observeTagWidth('timelineCountryTags', renderTimelineCountryTags);
+    observeTagWidth('timelineIndexesTags', renderTimelineIndexesTags);
 
     // Mark as initialized
     timelineTabState.initialized = true;
@@ -5435,18 +5093,7 @@ function setupTimelineCountryMultiselect() {
     renderTimelineCountryOptions();
 
     // Click on input wrapper toggles dropdown
-    container.querySelector('.multiselect-input-wrapper').addEventListener('click', () => {
-        const isOpen = container.classList.contains('open');
-        if (isOpen) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
-        } else {
-            container.classList.add('open');
-            dropdown.classList.add('open');
-            searchInput.focus();
-            updateTimelineDropdownWidth();
-        }
-    });
+    setupMultiselectToggle(container, dropdown, searchInput);
 
     // Search filtering
     searchInput.addEventListener('input', (e) => {
@@ -5481,11 +5128,9 @@ function setupTimelineCountryMultiselect() {
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!container.contains(e.target)) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
+            setMultiselectOpen(container, dropdown, false);
             searchInput.value = '';
             filterTimelineCountryOptions('');
-            updateTimelineDropdownWidth();
         }
     });
 
@@ -5592,7 +5237,6 @@ function renderTimelineCountryOptions() {
         optionsContainer.appendChild(groupWrapper);
     });
 
-    updateTimelineDropdownWidth();
 }
 
 // Filter country options
@@ -5723,17 +5367,7 @@ function setupTimelineIndexesMultiselect() {
     renderTimelineIndexesOptions();
 
     // Click on input wrapper toggles dropdown
-    container.querySelector('.multiselect-input-wrapper').addEventListener('click', () => {
-        const isOpen = container.classList.contains('open');
-        if (isOpen) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
-        } else {
-            container.classList.add('open');
-            dropdown.classList.add('open');
-            searchInput.focus();
-        }
-    });
+    setupMultiselectToggle(container, dropdown, searchInput);
 
     // Search filtering
     searchInput.addEventListener('input', (e) => {
@@ -5762,8 +5396,7 @@ function setupTimelineIndexesMultiselect() {
     // Close dropdown when clicking outside
     document.addEventListener('click', (e) => {
         if (!container.contains(e.target)) {
-            container.classList.remove('open');
-            dropdown.classList.remove('open');
+            setMultiselectOpen(container, dropdown, false);
             searchInput.value = '';
             filterTimelineIndexesOptions('');
         }
@@ -6036,7 +5669,7 @@ function updateTimelineDisplay() {
 // Render line plots for each selected index
 function renderTimelinePlots() {
     const plotsContainer = document.getElementById('timelinePlots');
-    if (!plotsContainer) return;
+    if (!plotsContainer?.clientWidth) return;
 
     plotsContainer.innerHTML = '';
 
@@ -6124,8 +5757,8 @@ function renderLineChart(containerId, countryDataMap, indexInfo, countryColorMap
 
     // Get container dimensions
     const rect = container.getBoundingClientRect();
-    const width = rect.width || 400;
-    const height = rect.height || 200;
+    const { width, height } = rect;
+    if (!width || !height) return;
 
     // Margins
     const margin = { top: 20, right: 20, bottom: 35, left: 55 };
@@ -6525,21 +6158,7 @@ function showTimelineTooltip(event, d, indexInfo, countryCode, lineColor) {
 
     tooltip.style.opacity = '1';
 
-    // Position tooltip relative to viewport so it stays near the cursor even when scrolled
-    const offset = 10;
-    let x = event.clientX + offset;
-    let y = event.clientY - offset;
-
-    // Keep tooltip within viewport bounds
-    const tooltipRect = tooltip.getBoundingClientRect();
-    const maxX = window.innerWidth - tooltipRect.width - offset;
-    const maxY = window.innerHeight - tooltipRect.height - offset;
-
-    x = Math.max(offset, Math.min(x, maxX));
-    y = Math.max(offset, Math.min(y, maxY));
-
-    tooltip.style.left = `${x}px`;
-    tooltip.style.top = `${y}px`;
+    positionTooltip(d3.select(tooltip), event);
 }
 
 // Hide tooltip

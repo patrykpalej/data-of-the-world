@@ -109,9 +109,8 @@
                 </a>
                 <h1>Indicators Description</h1>
             </div>
-            <div class="header-spacer"></div>
             <div class="header-controls">
-                <button id="themeToggle" class="control-btn">
+                <button id="themeToggle" class="control-btn" type="button" aria-label="Toggle color theme">
                     <svg id="themeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="5"></circle>
                         <line x1="12" y1="1" x2="12" y2="3"></line>
@@ -137,12 +136,12 @@
                     <circle cx="11" cy="11" r="8"></circle>
                     <path d="m21 21-4.35-4.35"></path>
                 </svg>
-                <input type="text" id="indicatorSearch" class="indicators-search-input" placeholder="Search indicator...">
+                <input type="text" id="indicatorSearch" aria-label="Search indicator" class="indicators-search-input" placeholder="Search indicator...">
             </div>
             <div class="indicators-filter-dropdowns">
                 <!-- Category Filter -->
                 <div class="filter-dropdown" id="categoryFilter">
-                    <button class="filter-dropdown-trigger" type="button">
+                    <button class="filter-dropdown-trigger" type="button" aria-controls="categoryMenu" aria-expanded="false">
                         <span class="filter-dropdown-label">Category</span>
                         <span class="filter-dropdown-count" id="categoryCount"></span>
                         <svg class="filter-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -162,7 +161,7 @@
 
                 <!-- Source Filter -->
                 <div class="filter-dropdown" id="sourceFilter">
-                    <button class="filter-dropdown-trigger" type="button">
+                    <button class="filter-dropdown-trigger" type="button" aria-controls="sourceMenu" aria-expanded="false">
                         <span class="filter-dropdown-label">Source</span>
                         <span class="filter-dropdown-count" id="sourceCount"></span>
                         <svg class="filter-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -266,7 +265,8 @@
 
         function applyTheme(theme) {
             themeState.currentTheme = theme;
-            document.body.className = theme + '-mode';
+            document.body.classList.toggle('dark-mode', theme === 'dark');
+            document.body.classList.toggle('light-mode', theme === 'light');
             localStorage.setItem('theme', theme);
             updateThemeIcon();
         }
@@ -441,23 +441,33 @@
                 }
             });
 
-            document.querySelectorAll('.filter-dropdown-trigger').forEach(trigger => {
-                trigger.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const dropdown = trigger.closest('.filter-dropdown');
-                    const isOpen = dropdown.classList.contains('open');
-
-                    document.querySelectorAll('.filter-dropdown').forEach(d => d.classList.remove('open'));
-
-                    if (!isOpen) {
-                        dropdown.classList.add('open');
-                    }
+            const filterTriggers = document.querySelectorAll('.filter-dropdown-trigger');
+            function setOpenFilter(activeTrigger = null) {
+                filterTriggers.forEach(trigger => {
+                    const open = trigger === activeTrigger;
+                    trigger.closest('.filter-dropdown').classList.toggle('open', open);
+                    trigger.setAttribute('aria-expanded', String(open));
                 });
+            }
+
+            filterTriggers.forEach(trigger => {
+                trigger.addEventListener('click', () => {
+                    setOpenFilter(trigger.getAttribute('aria-expanded') === 'true' ? null : trigger);
+                });
+            });
+
+            document.addEventListener('keydown', event => {
+                if (event.key !== 'Escape') return;
+                const trigger = document.querySelector('.filter-dropdown.open .filter-dropdown-trigger');
+                if (trigger) {
+                    setOpenFilter();
+                    trigger.focus();
+                }
             });
 
             document.addEventListener('click', (e) => {
                 if (!e.target.closest('.filter-dropdown')) {
-                    document.querySelectorAll('.filter-dropdown').forEach(d => d.classList.remove('open'));
+                    setOpenFilter();
                 }
             });
 
